@@ -239,6 +239,28 @@ describe('widget comments v2 — like and report', () => {
     expect(posted[0].at - challengeRequests[0]!).toBeGreaterThanOrEqual(500);
   });
 
+  it('keeps the reply confirmation visible after refreshing comments', async () => {
+    const comments: MockComment[] = [
+      { id: 'c1', nickname: 'Alice', body: 'hello', created_at: 100, parent_id: null, is_owner: 0, pinned: false, votes: 0, voted: false },
+    ];
+    const { dom, posted } = makeDom(
+      `<div id="host" data-staticlayer data-endpoint="https://comments.example.com" data-article-path="/blog/x" data-time-gate-ms="0"></div>`,
+      comments,
+    );
+    await flushAsync();
+    const host = dom.window.document.getElementById('host')!;
+    (host.querySelector('.sl-reply-btn') as HTMLButtonElement).click();
+    const form = host.querySelector('.sl-reply-form') as HTMLFormElement;
+    (form.querySelector('textarea') as HTMLTextAreaElement).value = 'A reply';
+    form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    expect(posted).toHaveLength(1);
+    expect(host.querySelector('.sl-reply-form')).toBeNull();
+    expect(host.querySelector('.sl-reply-status')?.textContent).toBe('Comment submitted — awaiting moderation.');
+  });
+
   it('likes a comment with real PoW and reflects the new count', async () => {
     const comments: MockComment[] = [
       { id: 'c1', nickname: 'Alice', body: 'hello', created_at: 100, parent_id: null, is_owner: 0, pinned: false, votes: 3, voted: false },

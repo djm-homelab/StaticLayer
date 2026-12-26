@@ -886,9 +886,16 @@
           })
           .then(function (outcome) {
             if (outcome.ok) {
-              statusEl.textContent = outcome.data.comment && outcome.data.comment.status === 'pending' ? t('pending') : t('posted');
+              var confirmation = outcome.data.comment && outcome.data.comment.status === 'pending' ? t('pending') : t('posted');
+              statusEl.textContent = confirmation;
               bodyInput.value = '';
-              return loadComments();
+              var previousReplyStatus = root.querySelector('.sl-reply-status');
+              if (previousReplyStatus) previousReplyStatus.remove();
+              statusEl.classList.add('sl-reply-status');
+              root.insertBefore(statusEl, list.nextSibling);
+              return loadComments().catch(function (err) {
+                statusEl.textContent = confirmation + ' Error refreshing comments: ' + err.message;
+              });
             }
             statusEl.textContent = 'Error: ' + (outcome.data && outcome.data.error ? outcome.data.error : 'unknown');
           })

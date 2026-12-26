@@ -22,7 +22,7 @@
     // Comma-separated allowed origins for cross-origin API calls (CORS).
     // Empty = same-origin only (fail-closed).
     // Example: "https://blog.example.com,https://www.example.com"
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://rustythekelpie.org"
   },
 
   "d1_databases": [
@@ -30,7 +30,7 @@
       "binding": "DB",
       "database_name": "staticlayer",
       // Run `wrangler d1 create staticlayer` and paste the returned ID here.
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "6c472a60-ef06-4823-bebd-983e0242a109",
       "migrations_dir": "migrations"
     }
   ],
@@ -40,7 +40,7 @@
   "ratelimits": [
     {
       "name": "RATE_LIMITER",
-      "namespace_id": "REPLACE_WITH_RATELIMIT_NAMESPACE_ID",
+      "namespace_id": "1",
       "simple": {
         "limit": 60,
         "period": 60
