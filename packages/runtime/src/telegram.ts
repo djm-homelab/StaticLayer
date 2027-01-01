@@ -22,6 +22,8 @@ import { readSettings, settingOn, telegramEventsEnabled, type TelegramEventType 
 
 export interface NotifyActivityOptions {
   event: TelegramEventType;
+  /** Notification language (primary BCP 47 tag); defaults to English. */
+  lang?: string;
   /** Full URL of the admin console, e.g. https://host/admin.html */
   adminUrl: string;
   /** Site hostname where the activity happened (the owner's own site). */
@@ -36,11 +38,35 @@ const EVENT_EMOJI: Record<TelegramEventType, string> = {
   reaction: '❤️',
 };
 
-const EVENT_LINE: Record<TelegramEventType, string> = {
-  comment: 'New comment in console awaiting review',
-  poll: 'New vote in a poll',
-  reaction: "There's a new reaction!",
+const I18N = {
+  en: {
+    comment: 'New comment awaiting moderation',
+    poll: 'New vote in a poll',
+    reaction: 'New reaction',
+    testSuccess: 'Test successful! Telegram notifications are working.',
+  },
+  it: {
+    comment: 'Nuovo commento in attesa di moderazione',
+    poll: 'Nuovo voto in un sondaggio',
+    reaction: 'Nuova reazione',
+    testSuccess: 'Test riuscito! Le notifiche Telegram funzionano.',
+  },
+  de: {
+    comment: 'Neuer Kommentar wartet auf Freigabe',
+    poll: 'Neue Stimmen in einer Umfrage',
+    reaction: 'Neue Reaktion',
+    testSuccess: 'Test erfolgreich! Telegram-Benachrichtigungen funktionieren.',
+  },
 };
+
+const SUPPORTED_LANGS = ['en', 'it', 'de'] as const;
+type TelegramTextKey = keyof typeof I18N.en;
+
+function t(lang: string | undefined, key: TelegramTextKey): string {
+  const normalizedLang = (lang || 'en').toLowerCase().split('-')[0] as (typeof SUPPORTED_LANGS)[number];
+  const dict = SUPPORTED_LANGS.includes(normalizedLang) ? I18N[normalizedLang] : I18N.en;
+  return dict[key] || I18N.en[key] || key;
+}
 
 /** Strip control characters/newlines and cap the length (single-line safety). */
 function singleLine(value: string | undefined, max: number): string {
@@ -95,7 +121,7 @@ export async function notifyActivity(env: Env, opts: NotifyActivityOptions): Pro
     const chatId = map.get('telegram_chat_id');
     if (!token || !chatId) return;
 
-    const lines = [`${EVENT_EMOJI[opts.event]} StaticLayer`, EVENT_LINE[opts.event]];
+    const lines = [`${EVENT_EMOJI[opts.event]} StaticLayer`, t(opts.lang, opts.event)];
     const page = pageLabel(opts.hostContext, opts.articlePath);
     if (page) lines.push(`📄 ${page}`);
     lines.push(`🔐 Console: ${opts.adminUrl}`);
@@ -110,7 +136,7 @@ export async function notifyActivity(env: Env, opts: NotifyActivityOptions): Pro
 export function notifyPendingComment(
   env: Env,
   adminUrl: string,
-  ctx?: { hostContext?: string; articlePath?: string },
+  ctx?: Pick<NotifyActivityOptions, 'hostContext' | 'articlePath' | 'lang'>,
 ): Promise<void> {
   return notifyActivity(env, { event: 'comment', adminUrl, ...ctx });
 }
@@ -119,7 +145,7 @@ export function notifyPendingComment(
 export function notifyPollVote(
   env: Env,
   adminUrl: string,
-  ctx?: { hostContext?: string; articlePath?: string },
+  ctx?: Pick<NotifyActivityOptions, 'hostContext' | 'articlePath' | 'lang'>,
 ): Promise<void> {
   return notifyActivity(env, { event: 'poll', adminUrl, ...ctx });
 }
@@ -128,7 +154,7 @@ export function notifyPollVote(
 export function notifyReaction(
   env: Env,
   adminUrl: string,
-  ctx?: { hostContext?: string; articlePath?: string },
+  ctx?: Pick<NotifyActivityOptions, 'hostContext' | 'articlePath' | 'lang'>,
 ): Promise<void> {
   return notifyActivity(env, { event: 'reaction', adminUrl, ...ctx });
 }
@@ -138,14 +164,18 @@ export function notifyReaction(
  * outcome (ok / the exact error) instead of swallowing it. Used by the admin
  * "Send test" button so the owner can verify the token + chat id instantly.
  */
-export async function testTelegramAlert(env: Env, adminUrl: string): Promise<{ ok: boolean; error?: string }> {
+export async function testTelegramAlert(
+  env: Env,
+  adminUrl: string,
+  lang?: string,
+): Promise<{ ok: boolean; error?: string }> {
   const map = await readSettings(env.DB);
   const token = map.get('telegram_bot_token');
   const chatId = map.get('telegram_chat_id');
   if (!token || !chatId) {
     return { ok: false, error: 'Bot token and Chat ID must both be set before testing.' };
   }
-  const text = ['📝 StaticLayer', '✅ Test Message! Telegram notifications are working.', `🔐 Console: ${adminUrl}`].join('\n');
+  const text = ['📝 StaticLayer', `✅ ${t(lang, 'testSuccess')}`, `🔐 Console: ${adminUrl}`].join('\n');
   try {
     const res = await sendTelegramMessage(env, token, chatId, text, 8000);
     if (!res.ok) {
