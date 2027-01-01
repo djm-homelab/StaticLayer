@@ -64,7 +64,7 @@ describe('Telegram alerts (GDPR-minimal)', () => {
     expect(url).toBe('https://api.telegram.org/bot123:abc/sendMessage');
     const body = JSON.parse(String(init.body)) as { chat_id: string; text: string };
     expect(body.chat_id).toBe('456');
-    expect(body.text).toContain('in attesa di moderazione');
+    expect(body.text).toContain('New comment awaiting moderation');
     expect(body.text).toContain('https://x.test/admin.html');
     // Privacy invariant: no nickname, no body, no article path, no IP.
     expect(body.text).not.toContain('nickname');
@@ -158,7 +158,7 @@ describe('Telegram alerts (GDPR-minimal)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await notifyPendingComment(env, 'https://x.test/admin.html', { articlePath: '/p' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(sentText(fetchMock)).toContain('in attesa di moderazione');
+    expect(sentText(fetchMock)).toContain('New comment awaiting moderation');
   });
 
   it('telegram_events=comment,poll fires for comments and polls but not reactions', async () => {
@@ -179,7 +179,7 @@ describe('Telegram alerts (GDPR-minimal)', () => {
     await notifyPendingComment(env, 'https://x.test/admin.html');
     await notifyPollVote(env, 'https://x.test/admin.html');
     expect(fetchMock).not.toHaveBeenCalled();
-    await notifyReaction(env, 'https://x.test/admin.html');
+    await notifyReaction(env, 'https://x.test/admin.html', { lang: 'it-IT' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sentText(fetchMock)).toContain('Nuova reazione');
   });
@@ -221,6 +221,7 @@ describe('Telegram alerts (GDPR-minimal)', () => {
     const env = enabledDb('comment');
 
     await notifyPendingComment(env, 'https://x.test/admin.html', {
+      lang: 'it',
       hostContext: 'site.example\ntexto_iniettato',
       articlePath: '/a\n/b',
     });
@@ -234,6 +235,38 @@ describe('Telegram alerts (GDPR-minimal)', () => {
     expect(lines[3]).toBe('🔐 Console: https://x.test/admin.html');
     // The injected payload never starts its own line.
     expect(lines.some((l) => l.startsWith('texto_iniettato'))).toBe(false);
+  });
+
+  it('selects notification dictionaries by locale and falls back to English', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('{}')));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const env = enabledDb('comment,poll,reaction');
+
+    await notifyPendingComment(env, 'https://x.test/admin.html', { lang: 'it-IT' });
+    expect(sentText(fetchMock)).toContain('Nuovo commento in attesa di moderazione');
+
+    fetchMock.mockClear();
+    await notifyPollVote(env, 'https://x.test/admin.html', { lang: 'de-DE' });
+    expect(sentText(fetchMock)).toContain('Neue Stimmen in einer Umfrage');
+
+    fetchMock.mockClear();
+    await notifyReaction(env, 'https://x.test/admin.html', { lang: 'fr-FR' });
+    expect(sentText(fetchMock)).toContain('New reaction');
+  });
+
+  it('localizes the Telegram test message', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const env = enabledDb();
+
+    await testTelegramAlert(env, 'https://x.test/admin.html', 'de-AT');
+
+    expect(sentText(fetchMock)).toContain('Test erfolgreich! Telegram-Benachrichtigungen funktionieren.');
   });
 });
 
