@@ -37,9 +37,9 @@ const EVENT_EMOJI: Record<TelegramEventType, string> = {
 };
 
 const EVENT_LINE: Record<TelegramEventType, string> = {
-  comment: 'Nuovo commento in attesa di moderazione',
-  poll: 'Nuovo voto in un sondaggio',
-  reaction: 'Nuova reazione',
+  comment: 'New comment in console awaiting review',
+  poll: 'New vote in a poll',
+  reaction: "There's a new reaction!",
 };
 
 /** Strip control characters/newlines and cap the length (single-line safety). */
@@ -145,7 +145,7 @@ export async function testTelegramAlert(env: Env, adminUrl: string): Promise<{ o
   if (!token || !chatId) {
     return { ok: false, error: 'Bot token and Chat ID must both be set before testing.' };
   }
-  const text = ['📝 StaticLayer', '✅ Test riuscito! Le notifiche Telegram funzionano.', `🔐 Console: ${adminUrl}`].join('\n');
+  const text = ['📝 StaticLayer', '✅ Test Message! Telegram notifications are working.', `🔐 Console: ${adminUrl}`].join('\n');
   try {
     const res = await sendTelegramMessage(env, token, chatId, text, 8000);
     if (!res.ok) {
